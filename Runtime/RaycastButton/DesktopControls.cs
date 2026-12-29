@@ -74,8 +74,10 @@ namespace Andrey04o.Chess.RaycastButton{
         public void Hide() {
             gameObject.SetActive(false);
         }
-        public void ChandeSide(byte side) {
+        string nameTurn = "";
+        public void ChandeSide(byte side, string nameTurn) {
             currentTurn = side;
+            this.nameTurn = nameTurn;
             ShowSide();
         }
         void ShowSide() {
@@ -84,11 +86,7 @@ namespace Andrey04o.Chess.RaycastButton{
                 arrowTurn.localRotation = lookDown;
             } else {
                 arrowTurn.localRotation = lookUp;
-                if (side == 0) {
-                    textMeshArrow.text = "White turn";
-                } else {
-                    textMeshArrow.text = "Black turn";
-                }
+                textMeshArrow.text = nameTurn + " turn";
             }
         }
         public void LockerUse() {

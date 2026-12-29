@@ -76,22 +76,17 @@ namespace Andrey04o.Chess {
             return null;
         }
         public Cell GetNeighbourByOffset(Vector2Int offset) {
-            Vector2Int myMovement = Vector2Int.zero;
-            Cell currentNeighbour = this;
-            int dir = 0;
-            while (myMovement.x != offset.x) {
-                dir = Mathf.Clamp(myMovement.x + offset.x, -1, 1);
-                myMovement.x += dir;
-                currentNeighbour = currentNeighbour.GetNeighbour(new Vector2Int(dir, 0));
-                if (currentNeighbour == null) return null;
-            }
-            while (myMovement.y != offset.y) {
-                dir = Mathf.Clamp(myMovement.y + offset.y, -1, 1);
-                myMovement.y += dir;
-                currentNeighbour = currentNeighbour.GetNeighbour(new Vector2Int(0, dir));
-                if (currentNeighbour == null) return null;
-            }
-            return currentNeighbour;
+            if (gameField == null) gameField = line.gameField;
+            int indexLine = line.index + offset.y;
+            if (indexLine < 0 || indexLine >= gameField.lines.Length) return null;
+            Line lineTarget = gameField.lines[indexLine];
+            if (lineTarget == null) return null;
+            int indexCell = index - offset.x;
+            if (indexCell < 0 || indexCell >= lineTarget.cells.Length) return null;
+            return lineTarget.cells[indexCell];
+        }
+        public Vector2Int GetOffsetTo(Cell cell) {
+            return new Vector2Int(index - cell.index, cell.line.index - line.index);
         }
         public Cell GetLeft() {
             if (index < line.cells.Length - 1) {
@@ -247,12 +242,14 @@ namespace Andrey04o.Chess {
 
         public Cell[] GetSlidingCells(Vector2Int direction)
         {
-            Cell[] result = new Cell[7]; // Max 7 cells in any direction on 8x8 board
+            if (gameField == null) gameField = line.gameField;
+            int distanceMax = gameField.lines.Length + line.cells.Length;
+            Cell[] result = new Cell[distanceMax];
             int count = 0;
 
             Cell currentCell = this;
 
-            for (int distance = 1; distance <= 7; distance++)
+            for (int distance = 1; distance <= distanceMax; distance++)
             {
                 currentCell = currentCell.GetNeighbourByOffset(direction);
 
@@ -366,7 +363,7 @@ namespace Andrey04o.Chess {
             return neighbourCell;
         }
         public void VectorCheckKing() {
-            
+            gameField.ResetCellsCheck2All();
             // Check if this cell has an attack vector
             if (attackVector == 0) return;
             // Iterate through all 8 directions (bits 0-7)
@@ -394,6 +391,7 @@ namespace Andrey04o.Chess {
                     continue;
                 }
                 gameField.AddFromCellCheck2AllToCellCheck2(); // finally add cells, if it's our king and it's can get attacked by enemy
+                gameField.ResetCellsCheck2All();
             }
         }
         

@@ -18,7 +18,7 @@ namespace Andrey04o.Chess {
         public TextMeshProUGUI textMeshArrowBlack;
         public TextMeshProUGUI textMeshArrowWhite;
         public DesktopControls desktopControls;
-        public void ShowTurn(byte side) {
+        public void ShowTurn(byte side, string nameSide) {
             if (side == 1) {
                 arrowTurnBlackDown.SetActive(true);
                 arrowTurnBlack.SetActive(false);
@@ -33,15 +33,18 @@ namespace Andrey04o.Chess {
 
             if (side == 1) {
                 textMeshArrowBlack.text = "Your turn";
-                textMeshArrowWhite.text = "Black turn";
             } else {
-                textMeshArrowBlack.text = "White turn";
-                textMeshArrowWhite.text = "Your turn";
+                textMeshArrowBlack.text = nameSide + " turn";
             }
-            desktopControls.ChandeSide(side);
+            if (side == 0) {
+                textMeshArrowWhite.text = "Your turn";
+            } else {
+                textMeshArrowWhite.text = nameSide + " turn";
+            }
+            desktopControls.ChandeSide(side, nameSide);
         }
 
-        public void ShowWinnerWindow(byte stalemate, bool isBlack = true) {
+        public void ShowWinnerWindow(byte stalemate, string nameWinner) {
             switch (stalemate)
             {
                 case 0:
@@ -57,14 +60,8 @@ namespace Andrey04o.Chess {
                 case 2:
                     winnerWindow.SetActive(true);
                     desktopControls.winnerWindow.SetActive(true);
-                    if (isBlack) {
-                        textMeshWinner.text = "Black won";
-                        desktopControls.textMeshWinner.text = "Black won";
-                    }
-                    else {
-                        textMeshWinner.text = "White won";
-                        desktopControls.textMeshWinner.text = "White won";
-                    }
+                    textMeshWinner.text = nameWinner + " won";
+                    desktopControls.textMeshWinner.text = nameWinner + " won";
                     return;
                 default:
                     return;

@@ -10,5 +10,6 @@ namespace Andrey04o.Chess {
         public Material material;
         public Sprite[] sprites;
         public Color color;
+        public string nameSide = "White";
     }
 }

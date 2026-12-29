@@ -37,6 +37,9 @@ namespace Andrey04o.Chess {
         public bool IsHisTurn() {
             return gameField.indexSideTurn == side;
         }
+        public bool IsAlive() {
+            return king.isCaptured == 0;
+        }
         
     }
 }

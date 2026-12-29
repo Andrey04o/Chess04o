@@ -23,8 +23,9 @@ namespace Andrey04o.Chess {
         [UdonSynced] public byte idPreviousPositionMoved;
         [UdonSynced] public byte idPositionMoved;
         [UdonSynced] byte move = 0;
+        [UdonSynced] public byte sideWinner = byte.MaxValue;
         byte _move = 0;
-        byte[] dirMove = new byte[27];
+        byte[] dirMove = new byte[255];
         public byte dirMoveCount = 0;
         public byte[] syncDataOriginal = new byte[512];
         public Piece enPassantPiece;
@@ -118,18 +119,104 @@ namespace Andrey04o.Chess {
             return indexSideTurn == piece.side;
         }
         public void ChangeSide() {
-            indexSideTurn++;
-            indexSideTurn = (byte)(indexSideTurn % 2);
             RemoveEnPassant();
+            for (int i = 0; i < pieces.players.Length; i++) {
+                indexSideTurn++;
+                indexSideTurn = (byte)(indexSideTurn % pieces.players.Length);
+                if (pieces.players[indexSideTurn].IsAlive()) return;
+            }
+        }
+        public byte CountAlive() {
+            byte count = 0;
+            foreach (Player player in pieces.players) {
+                if (player.IsAlive()) count++;
+            }
+            return count;
+        }
+        public Player GetAlive() {
+            foreach (Player player in pieces.players) {
+                if (player.IsAlive()) return player;
+            }
+            return null;
         }
         public void CalcAttacks() {
             if (isAttackCalc == true) return;
             isAttackCalc = true;
             foreach (Player player in pieces.players) {
                 foreach (Piece piece in player.pieces) {
+                    if (piece.isCaptured == 1) continue;
                     piece.GetPiece().CalcAttack(piece);
                 }
             }
+        }
+        public void RecalcAttacks() {
+            RemoveAttack();
+            foreach (Player player in pieces.players) {
+                for (int i = 0; i < player.attackByCount.Length; i++) {
+                    player.attackByCount[i] = 0;
+                }
+            }
+            CalcAttacks();
+        }
+        public void EliminatePlayer(Player player) {
+            foreach (Piece piece in player.pieces) {
+                if (piece.isCaptured == 1) continue;
+                Cell cell = piece.GetCurrentCell();
+                if (cell.pieceCurrent == piece) cell.pieceCurrent = null;
+                piece.isCaptured = 1;
+                piece.PerformCapture(false);
+            }
+        }
+        public bool CheckKingCaptured() {
+            bool isCaptured = false;
+            for (int i = 0; i < piecesToRemoveCount; i++) {
+                Piece piece = piecesToRemove[i];
+                if (piece.GetPiece() != pieces.king) continue;
+                EliminatePlayer(piece.GetPlayer());
+                isCaptured = true;
+            }
+            return isCaptured;
+        }
+        public bool IsPieceAttackCell(Piece piece, Cell cell) {
+            if (piece.isCaptured == 1) return false;
+            Cell cellPiece = piece.GetCurrentCell();
+            Vector2Int offset = cellPiece.GetOffsetTo(cell);
+            if (offset == Vector2Int.zero) return false;
+            MoveSet moveSet = piece.GetPiece();
+            int x = Mathf.Abs(offset.x);
+            int y = Mathf.Abs(offset.y);
+            if (moveSet == pieces.pawn) {
+                return offset == piece.forward + piece.left || offset == piece.forward + piece.left * -1;
+            }
+            if (moveSet == pieces.knight) return (x == 1 && y == 2) || (x == 2 && y == 1);
+            if (moveSet == pieces.king) return x <= 1 && y <= 1;
+            bool isStraight = x == 0 || y == 0;
+            bool isDiagonal = x == y;
+            if (moveSet == pieces.rook && isStraight == false) return false;
+            if (moveSet == pieces.bishop && isDiagonal == false) return false;
+            if (moveSet == pieces.queen && isStraight == false && isDiagonal == false) return false;
+            return IsPathClear(cellPiece, cell, offset);
+        }
+        bool IsPathClear(Cell cellFrom, Cell cellTo, Vector2Int offset) {
+            Vector2Int dir = new Vector2Int(Mathf.Clamp(offset.x, -1, 1), Mathf.Clamp(offset.y, -1, 1));
+            Cell cell = cellFrom;
+            for (;;) {
+                cell = cell.GetNeighbourByOffset(dir);
+                if (cell == null) return false;
+                if (cell == cellTo) return true;
+                if (cell.pieceCurrent != null) return false;
+            }
+        }
+        public Piece FindAttacker(Piece king) {
+            Cell cellKing = king.GetCurrentCell();
+            foreach (Player player in pieces.players) {
+                if (player.side == king.side) continue;
+                if (player.IsAttackCell(cellKing) == false) continue;
+                foreach (Piece piece in player.pieces) {
+                    if (IsPieceAttackCell(piece, cellKing)) return piece;
+                }
+            }
+            return null;
         }
         public void RemoveAttack() {
             isAttackCalc = false;
@@ -145,7 +232,6 @@ namespace Andrey04o.Chess {
             if (cell.SetMove(true, IsKingCheck(ignoreKingCheck), IsUnderAttack())) {
                 dirMove[dirMoveCount] = cell.position;
                 dirMoveCount++;
-                Debug.Log("addmove " + cell.name + " " + dirMoveCount);
             }
         }
         public void CheckKingSafe(Piece piece) {
@@ -157,7 +243,6 @@ namespace Andrey04o.Chess {
             if (cell.SetMove(piece, IsKingCheck(ignoreKingCheck),IsUnderAttack())) {
                 dirMove[dirMoveCount] = cell.position;
                 dirMoveCount++;
-                Debug.Log("addmove " + cell.name + " " + dirMoveCount);
                 //PerformCheckIsKing(cell)
             }
         }
@@ -287,13 +372,10 @@ namespace Andrey04o.Chess {
             UpdateChangePosition();
             UpdatePromotion();
             UpdateChangedCells(false);
+            if (CheckKingCaptured()) RecalcAttacks();
             ChangeSide();
             ResetChangedCell();
-            ResetCellsCheck();
-            isKingCheck = 0;
-            CheckKing();
-            CheckStalemate();
-            PerformGameOver();
+            CheckTurn();
             PerformShowVisual();
             ResetCellsCheck();
             PackSyncData();
@@ -328,6 +410,10 @@ namespace Andrey04o.Chess {
                 }
             }
             foreach (Cell cell in cells) {
+                if (cell == null) {
+                    syncData[offset++] = 0;
+                    continue;
+                }
                 syncData[offset++] = cell.attackVector;
             }
         }
@@ -337,6 +423,7 @@ namespace Andrey04o.Chess {
             tileRaycastHandler2.currentPiece = null;
             HideMove();
             foreach (Cell cell in cells) {
+                if (cell == null) continue;
                 cell.pieceCurrent = null;
                 cell.pieceEnPassant = null;
             }
@@ -364,47 +451,80 @@ namespace Andrey04o.Chess {
                 }
             }
             foreach (Cell cell in cells) {
+                if (cell == null) {
+                    offset++;
+                    continue;
+                }
                 cell.attackVector = syncData[offset++];
             }
         }
+        public void CheckTurn() {
+            sideWinner = byte.MaxValue;
+            for (int i = 0; i < pieces.players.Length; i++) {
+                ResetCellsCheck();
+                isKingCheck = 0;
+                isStalemate = 0;
+                if (CountAlive() <= 1) {
+                    isStalemate = 2;
+                    Player player = GetAlive();
+                    if (player != null) sideWinner = player.side;
+                    return;
+                }
+                CheckKing();
+                CheckStalemate();
+                if (isStalemate == 0) return;
+                if (CountAlive() <= 2) {
+                    PerformGameOver();
+                    return;
+                }
+                EliminatePlayer(pieces.players[indexSideTurn]);
+                RecalcAttacks();
+                ChangeSide();
+            }
+        }
         public void CheckStalemate() {
-            foreach (Player player in pieces.players) {
-                if (player.IsHisTurn() == false) continue;
-                foreach (Piece piece in player.pieces) {
-                    if (IsHisTurn(piece) == false) {
-                        continue;
-                    }
-                    if (piece.isCaptured == 1) {
-                        continue;
-                    }
-                    piece.GetPiece().ShowMove(piece);
-                    if (dirMoveCount != 0) { // no stalemate
-                        HideMove();
-                        return;
-                    }
+            Player player = pieces.players[indexSideTurn];
+            foreach (Piece piece in player.pieces) {
+                if (piece.isCaptured == 1) {
+                    continue;
+                }
+                CheckKingSafe(piece);
+                SetCellsToCheck2();
+                piece.GetPiece().ShowMove(piece);
+                ResetCellsCheck2();
+                if (dirMoveCount != 0) { // no stalemate
+                    HideMove();
+                    return;
                 }
             }
             isStalemate = 1;
         }
         public void CheckKing() {
-            if (pieces.players[indexSideTurn].pieceAttackKing == byte.MaxValue) return;
-            byte attack;
+            ResetCellsCheck();
+            isKingCheck = 0;
+            pieceAttackKing = byte.MaxValue;
             Piece king = pieces.players[indexSideTurn].king;
-            attack = king.GetCurrentCell().CountAttack(king);
-            if (attack > 1) {
-                isKingCheck = 1; 
-                return; // only king moves are possible
-            }
-            if (attack > 0) {
-                king.GetCurrentCell().VectorGetPieces(king, true);
-            }
-            AddCellCheck(pieces.InTableAll[pieces.players[indexSideTurn].pieceAttackKing].GetCurrentCell());
-            
+            if (king.isCaptured == 1) return;
+            byte attack = king.GetCurrentCell().CountAttack(king);
+            if (attack == 0) return;
             isKingCheck = 1;
-            
+            Piece attacker = FindAttacker(king);
+            if (attacker == null) return;
+            pieceAttackKing = attacker.id;
+            if (attack > 1) return; // only king moves are possible
+            Cell cellAttacker = attacker.GetCurrentCell();
+            AddCellCheck(cellAttacker);
+            MoveSet moveSet = attacker.GetPiece();
+            if (moveSet == pieces.rook || moveSet == pieces.bishop || moveSet == pieces.queen) {
+                Vector2Int offset = cellAttacker.GetOffsetTo(king.GetCurrentCell());
+                Vector2Int dir = new Vector2Int(Mathf.Clamp(offset.x, -1, 1), Mathf.Clamp(offset.y, -1, 1));
+                Cell cell = cellAttacker.GetNeighbourByOffset(dir);
+                while (cell != null && cell.pieceCurrent != king) {
+                    AddCellCheck(cell);
+                    cell = cell.GetNeighbourByOffset(dir);
+                }
+            }
             SetCellsToCheck();
-            Debug.Log("CHECK");
-            
         }
         public void AddCellCheck(Cell cell) {
             cellsNeedDefend[cellsNeedDefendCount] = cell;
@@ -444,7 +564,6 @@ namespace Andrey04o.Chess {
             cellsNeedDefendCount = 0;
         }
         public void ResetCellsCheck2() {
-            Debug.Log(cellsNeedDefendCount2);
             for (int i = 0; i < cellsNeedDefendCount2; i++) {
                 cellsNeedDefend2[i].isCheck2 = false;
             }
@@ -495,18 +614,13 @@ namespace Andrey04o.Chess {
         }
         public void PerformGameOver() {
             if (isStalemate == 0) return;
-            foreach (Piece king in pieces.allKings) {
-                if(king.GetCurrentCell().IsAttacking(king)) {
-                    if(isStalemate == 1) {
-                        isStalemate = 2;
-                    }
-                    break;
-                }
-            }
-            if (isStalemate == 1) {
-                Debug.Log("STALEMATE");
-            } else {
-                Debug.Log("CHECKMATE");
+            if (isKingCheck == 0) return;
+            isStalemate = 2;
+            foreach (Player player in pieces.players) {
+                if (player.side == indexSideTurn) continue;
+                if (player.IsAlive() == false) continue;
+                sideWinner = player.side;
+                return;
             }
         }
         public void ShowPromotion() {
@@ -557,6 +671,7 @@ namespace Andrey04o.Chess {
             isKingCheck = 0;
             pieceAttackKing = byte.MaxValue;
             isStalemate = 0;
+            sideWinner = byte.MaxValue;
             promotionPiece = byte.MaxValue;
             promotionDestination = byte.MaxValue;
             idPreviousPositionMoved = byte.MaxValue;
@@ -569,8 +684,14 @@ namespace Andrey04o.Chess {
             PerformShowVisual();
         }
         public void PerformShowVisual() {
-            visualInterface.ShowWinnerWindow(isStalemate, indexSideTurn == 0);
-            visualInterface.ShowTurn(indexSideTurn);
+            string nameWinner = "";
+            if (sideWinner != byte.MaxValue) nameWinner = GetSideName(sideWinner);
+            visualInterface.ShowWinnerWindow(isStalemate, nameWinner);
+            visualInterface.ShowTurn(indexSideTurn, GetSideName(indexSideTurn));
+        }
+        public string GetSideName(byte side) {
+            if (side >= pieces.colorSides.Length) return "";
+            return pieces.colorSides[side].nameSide;
         }
         public void DrawCellAttackKing() {
             if (pieceAttackKingPiece != null) {

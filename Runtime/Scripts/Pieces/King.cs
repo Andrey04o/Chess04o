@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UdonSharp;
+using VRC.SDKBase;
 namespace Andrey04o.Chess {
     public class King : MoveSet
     {
@@ -42,83 +43,44 @@ namespace Andrey04o.Chess {
             // castling
             if (piece.isNotMoved != 0) return;
             if (piece.GetCurrentCell().IsAttacking(piece)) return;
-            //piece.gameField.
-            CheckCastlingQueenside(piece);
-            CheckCastlingKingside(piece);
+            CheckCastling(piece, piece.left, true);
+            CheckCastling(piece, piece.left * -1, true);
         }
-        bool GetLeftEmpty(ref Cell cell) {
-            cell = cell.GetLeft();
-            if (cell.pieceCurrent == null) return false;
-            return true;
-        }
-        bool GetRightEmpty(ref Cell cell) {
-            cell = cell.GetRight();
-            //Debug(cell.name)
-            if (cell.pieceCurrent == null) return false;
-            return true;
-        }
-        public void CheckCastlingKingside(Piece piece, bool addMove = true) {
-            Cell cell;
-            //Debug.Log("queenside");
-            cell = piece.GetCurrentCell();
-            if (GetLeftEmpty(ref cell)) return;
-            if (cell.IsAttacking(piece)) return;
-            if (GetLeftEmpty(ref cell)) return;
-            if (cell.IsAttacking(piece)) return;
-            cell.castling = 1;
-            cell = cell.GetLeft();
-            if (addMove == false) return;
-            if (cell.pieceCurrent != null && cell.pieceCurrent.isNotMoved == 0) {
-                piece.gameField.AddMove(piece.GetCurrentCell().GetLeft().GetLeft()); 
+        public Piece CheckCastling(Piece piece, Vector2Int dir, bool addMove) {
+            Cell cell = piece.GetCurrentCell();
+            Cell cellKing = null;
+            byte distance = 0;
+            for (;;) {
+                cell = cell.GetNeighbourByOffset(dir);
+                if (cell == null) return null;
+                distance++;
+                if (cell.pieceCurrent != null) break;
+                if (distance <= 2 && cell.IsAttacking(piece)) return null;
+                if (distance == 2) cellKing = cell;
             }
+            if (distance < 3) return null;
+            Piece rook = cell.pieceCurrent;
+            if (rook.side != piece.side) return null;
+            if (rook.GetPiece() != piece.gameField.pieces.rook) return null;
+            if (rook.isNotMoved != 0) return null;
+            if (addMove) piece.gameField.AddMove(cellKing);
+            return rook;
         }
-        public void CheckCastlingQueenside(Piece piece, bool addMove = true) {
-            Cell cell;
-            cell = piece.GetCurrentCell();
-            if (GetRightEmpty(ref cell)) return;
-            if (cell.IsAttacking(piece)) return;
-            if (GetRightEmpty(ref cell)) return;
-            if (cell.IsAttacking(piece)) return;
-            cell.castling = 2;
-            if (GetRightEmpty(ref cell)) return;
-            cell = cell.GetRight();
-            if (addMove == false) return;
-            if (cell.pieceCurrent != null && cell.pieceCurrent.isNotMoved == 0) {
-                piece.gameField.AddMove(piece.GetCurrentCell().GetRight().GetRight()); 
-            }
-        }
-        bool castling = false;
         public override void PerformMove(Cell cell, Piece piece)
         {
-            if (piece.isNotMoved == 0) {
-            CheckCastlingKingside(piece, false);
-            CheckCastlingQueenside(piece, false);
-                if (cell.castling != 0)
-                    castling = true;
-            }
-            if (GetCastle(cell, out Piece castle, out Cell cellCastle)) {
-                piece.gameField.AddChangePosition(castle, cellCastle);
+            if (piece.isNotMoved == 0 && Networking.IsOwner(Networking.LocalPlayer, piece.gameField.gameObject)) {
+                Vector2Int offset = piece.GetCurrentCell().GetOffsetTo(cell);
+                Vector2Int dir = Vector2Int.zero;
+                if (offset == piece.left * 2) dir = piece.left;
+                if (offset == piece.left * -2) dir = piece.left * -1;
+                if (dir != Vector2Int.zero) {
+                    Piece rook = CheckCastling(piece, dir, false);
+                    if (rook != null) {
+                        piece.gameField.AddChangePosition(rook, piece.GetCurrentCell().GetNeighbourByOffset(dir));
+                    }
+                }
             }
             base.PerformMove(cell, piece);
-        }
-        bool GetCastle(Cell cell, out Piece castle, out Cell castleCell) {
-            castle = null;
-            castleCell = null;
-            if (castling == false) return false;
-            castling = false;
-            if (cell.castling == 1) {
-                castle = cell.GetLeft().pieceCurrent;
-                castleCell = cell.GetRight();
-                return true;
-                //PlacePiece(cell.GetRight(), piece1);
-            }
-            if (cell.castling == 2) {
-                castle = cell.GetRight().GetRight().pieceCurrent;
-                castleCell = cell.GetLeft();
-                return true;
-                //PlacePiece(cell.GetLeft(), piece1);
-            }
-            return false;
         }
     }
 }
