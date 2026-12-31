@@ -39,6 +39,7 @@ namespace Andrey04o.Chess {
         }
         public override void ShowMove(Piece piece)
         {
+            piece.countPossibleMoves = 0;
             base.ShowMove(piece);
             // castling
             if (piece.isNotMoved != 0) return;

@@ -70,6 +70,7 @@ namespace Andrey04o.Chess {
         public TimerRepeatMove timerRepeatMove;
         public PiecePickupUpdate piecePickupUpdate;
         public bool isRaycastDown = true;
+        public ChessBot chessBot;
         Piece pieceAttackKingPiece;
         Cell cellPreviousPositionMoved;
         Cell cellPositionMoved;
@@ -113,6 +114,7 @@ namespace Andrey04o.Chess {
 
         }
         public bool IsCanUse(Piece piece) {
+            if (chessBot != null && chessBot.IsBotSide(piece.side)) return false;
             return pieces.players[piece.side].locker.IsCanUse();
         }
         public bool IsHisTurn(Piece piece) {
@@ -252,6 +254,9 @@ namespace Andrey04o.Chess {
                 AddMove(cell, piece);
             }
         }
+        public byte GetMoveCell(int index) {
+            return dirMove[index];
+        }
         public void HideMove() {
             for(int i = 0; i < dirMoveCount; i++) {
                 cells[dirMove[i]].RemoveMove();
@@ -388,6 +393,10 @@ namespace Andrey04o.Chess {
             move++;
             move = (byte)(move % 255);
             RequestSerialization();
+            CheckBotTurn();
+        }
+        public void CheckBotTurn() {
+            if (chessBot != null) chessBot.CheckTurn();
         }
         
         public void PackSyncData() {
@@ -682,6 +691,7 @@ namespace Andrey04o.Chess {
             RequestSerialization();
             UnpackSyncData();
             PerformShowVisual();
+            CheckBotTurn();
         }
         public void PerformShowVisual() {
             string nameWinner = "";
@@ -810,6 +820,7 @@ namespace Andrey04o.Chess {
             base.OnOwnershipTransferred(player);
             ownerManager.currentOwner = player;
             ownerManager.text1.text = "Current owner " + player.displayName;
+            CheckBotTurn();
         }
         public override void OnDeserialization()
         {
@@ -827,6 +838,7 @@ namespace Andrey04o.Chess {
             _move = move;
             promotionPiece = byte.MaxValue;
             timerRepeatMove.StopTimer();
+            CheckBotTurn();
         }
     }
 }
