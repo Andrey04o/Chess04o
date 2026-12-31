@@ -178,52 +178,72 @@ namespace Andrey04o.Chess {
             EditorUtility.SetDirty(chessButtons);
         }
         
+        public void CreateTouchTiles(GameField gameField) {
+            for (int i = buttonContainer.childCount - 1; i >= 0; i--) {
+                Transform child = buttonContainer.GetChild(i);
+                if (child.GetComponent<TileTouch>() == null) continue;
+                Undo.DestroyObjectImmediate(child.gameObject);
+            }
+            tileTouches.Clear();
+            FitTouchCanvas(gameField);
+            CreateButtonsAboveCells(gameField);
+            touchControls.tileTouches = tileTouches.ToArray();
+            touchControls.gameField = gameField;
+            gameField.touchControls = touchControls;
+            gameField.tileRaycastHandler2 = tileRaycastHandlerTouch;
+            EditorUtility.SetDirty(touchControls);
+            EditorUtility.SetDirty(gameField);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+        }
+        void FitTouchCanvas(GameField gameField) {
+            float minX = float.MaxValue;
+            float maxX = float.MinValue;
+            float minZ = float.MaxValue;
+            float maxZ = float.MinValue;
+            float sizeCell = 0f;
+            foreach (Cell cell in gameField.cells) {
+                if (cell == null) continue;
+                Vector3 pos = cell.transform.position;
+                if (pos.x < minX) minX = pos.x;
+                if (pos.x > maxX) maxX = pos.x;
+                if (pos.z < minZ) minZ = pos.z;
+                if (pos.z > maxZ) maxZ = pos.z;
+                if (sizeCell == 0f) sizeCell = cell.meshRenderer.bounds.size.x;
+            }
+            RectTransform rectCanvas = interfaceCollider.GetComponent<RectTransform>();
+            Undo.RecordObject(rectCanvas, "Fit touch canvas");
+            Undo.RecordObject(interfaceCollider, "Fit touch canvas");
+            Vector3 center = new Vector3((minX + maxX) * 0.5f, rectCanvas.position.y, (minZ + maxZ) * 0.5f);
+            rectCanvas.position = center;
+            float scale = rectCanvas.lossyScale.x;
+            Vector2 size = new Vector2((maxX - minX + sizeCell * 1.05f) / scale, (maxZ - minZ + sizeCell * 1.05f) / scale);
+            rectCanvas.sizeDelta = size;
+            interfaceCollider.size = new Vector3(size.x, size.y, interfaceCollider.size.z);
+            EditorUtility.SetDirty(rectCanvas);
+            EditorUtility.SetDirty(interfaceCollider);
+        }
         private void CreateButtonsAboveCells(GameField gameField)
         {
-            
             int buttonCount = 0;
-            Vector3 originalpos = interfaceCollider.transform.position;
-            Vector3 chPos = originalpos;
-            chPos.y += 2 * transform.lossyScale.y;
-            interfaceCollider.transform.position = chPos;
-            // Iterate through all cells
-            foreach (Cell cell in gameField.cells)
-            {
-                // Get cell world position and start raycast from above the cell
-                Vector3 cellWorldPos = cell.transform.position;
-                Vector3 rayStart = cellWorldPos + Vector3.up * 0.7f * transform.lossyScale.y; // Start slightly above cell
-                
-                // Raycast upward from above the cell
-                RaycastHit hit;
-                if (Physics.Raycast(rayStart, Vector3.up, out hit, 100f))
-                {
-                    // Check if we hit the interface collider
-                    if (hit.collider == interfaceCollider)
-                    {
-                        // Instantiate button at hit point
-                        TileTouch tileTouch = PrefabUtility.InstantiatePrefab(tileTouchPrefab, buttonContainer) as TileTouch;
-                        
-                        if (tileTouch != null)
-                        {
-                            tileTouch.transform.position = hit.point;
-                            tileTouch.name = $"Tile_{cell.name}";
-                            tileTouch.raycastHandler = tileRaycastHandlerTouch;
-                            tileTouch.cell = cell.GetComponentInChildren<RaycastButton.Cell>(true);
-                            tileTouch.cursor = cursorTouch;
-                            tileTouch.scrollRect.content = tileTouch.cursor;
-                            Vector3 pos = tileTouch.transform.localPosition;
-                            pos.z = 0;
-                            tileTouch.transform.localPosition = pos;
-                            tileTouches.Add(tileTouch);
-                            EditorUtility.SetDirty(tileTouch);
-                            buttonCount++;
-                        }
-                    }
-                }
+            foreach (Cell cell in gameField.cells) {
+                if (cell == null) continue;
+                TileTouch tileTouch = PrefabUtility.InstantiatePrefab(tileTouchPrefab, buttonContainer) as TileTouch;
+                if (tileTouch == null) continue;
+                Undo.RegisterCreatedObjectUndo(tileTouch.gameObject, "Create touch tiles");
+                Vector3 pos = buttonContainer.InverseTransformPoint(cell.transform.position);
+                pos.z = 0;
+                tileTouch.transform.localPosition = pos;
+                tileTouch.transform.localRotation = Quaternion.identity;
+                tileTouch.name = "Tile_" + cell.name;
+                tileTouch.raycastHandler = tileRaycastHandlerTouch;
+                tileTouch.cell = cell.GetComponentInChildren<RaycastButton.Cell>(true);
+                tileTouch.cursor = cursorTouch;
+                tileTouch.scrollRect.content = tileTouch.cursor;
+                tileTouches.Add(tileTouch);
+                EditorUtility.SetDirty(tileTouch);
+                buttonCount++;
             }
-            interfaceCollider.transform.position = originalpos;
-            
-            Debug.Log($"Created {buttonCount} buttons above cells");
+            Debug.Log("Created " + buttonCount + " touch tiles");
         }
         
         byte idChess = 0;

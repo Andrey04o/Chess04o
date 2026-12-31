@@ -85,7 +85,9 @@ namespace Andrey04o.Chess.RaycastButton{
                 textMeshArrow.text = "Your turn";
                 arrowTurn.localRotation = lookDown;
             } else {
-                arrowTurn.localRotation = lookUp;
+                Player[] players = stationDesktopView.gameField.pieces.players;
+                float angle = players[currentTurn].station.transform.eulerAngles.y - players[side].station.transform.eulerAngles.y;
+                arrowTurn.localRotation = lookUp * Quaternion.Euler(0f, 0f, 180f - angle);
                 textMeshArrow.text = nameTurn + " turn";
             }
         }

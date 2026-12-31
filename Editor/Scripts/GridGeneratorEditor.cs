@@ -25,6 +25,9 @@ namespace Andrey04o.Chess {
             {
                 gridGenerator.ClearGrid();
             }
+            if (GUILayout.Button("Create touch tiles")) {
+                gridGenerator.CreateTouchTiles(gridGenerator.GetComponentInChildren<GameField>(true));
+            }
         }
     }
 }

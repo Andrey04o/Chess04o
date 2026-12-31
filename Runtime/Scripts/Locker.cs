@@ -21,6 +21,9 @@ namespace Andrey04o.Chess {
         bool _isLocked = false;
         bool isInZone = false;
         public DesktopControls desktopControls;
+        public GameObject objectShackleLocked;
+        public GameObject objectShackleUnlocked;
+        public TextMeshPro textMeshPlayerWorld;
         
         public void ShowPlayerLocker() {
             if (isLocked) {
@@ -33,6 +36,14 @@ namespace Andrey04o.Chess {
             }
             if (desktopControls != null) {
                 ShowCurrent(ref desktopControls.textLock, ref desktopControls.imageLock);
+            }
+            if (objectShackleLocked != null) {
+                objectShackleLocked.SetActive(isLocked);
+                objectShackleUnlocked.SetActive(isLocked == false);
+            }
+            if (textMeshPlayerWorld != null) {
+                textMeshPlayerWorld.gameObject.SetActive(isLocked);
+                textMeshPlayerWorld.text = textMeshPlayer.text;
             }
         }
         public void Use() {

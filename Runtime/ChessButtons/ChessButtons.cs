@@ -22,8 +22,6 @@ namespace Andrey04o.Chess {
         public StationDesktopView stationDesktopView;
         public Station[] stations;
         public GameObject aboutPage;
-        public Locker lockerBlack;
-        public Locker lockerWhite;
         public GameObject settingsPage;
         public Settings settings;
         public void Press() {
@@ -50,12 +48,6 @@ namespace Andrey04o.Chess {
         }
         public void ToggleTouchScreen() {
             touchControls.ChangeMethod(!touchControls.isEnabledTouchSupport);
-        }
-        public void LockerWhite() {
-            lockerWhite.Use();
-        }
-        public void LockerBlack() {
-            lockerBlack.Use();
         }
         public void Show(bool value) {
             gameObject.SetActive(value);

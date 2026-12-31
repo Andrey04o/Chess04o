@@ -67,9 +67,9 @@ namespace Andrey04o.Chess {
         public AudioClip audioCheck;
         public AudioSource audioSource;
         public Settings settings;
-        public Locker lockerBlack;
-        public Locker lockerWhite;
         public TimerRepeatMove timerRepeatMove;
+        public PiecePickupUpdate piecePickupUpdate;
+        public bool isRaycastDown = true;
         Piece pieceAttackKingPiece;
         Cell cellPreviousPositionMoved;
         Cell cellPositionMoved;

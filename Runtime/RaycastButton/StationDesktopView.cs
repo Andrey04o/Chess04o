@@ -17,8 +17,6 @@ namespace Andrey04o.Chess.RaycastButton {
         Quaternion rotation;
         Vector3 rotationEuler;
         public DesktopControls desktopControls;
-        public Locker lockerWhite;
-        public Locker lockerBlack;
         Locker lockerCurrent;
         byte currentSide;
         Player currentPlayer;

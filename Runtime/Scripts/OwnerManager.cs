@@ -46,6 +46,7 @@ namespace Andrey04o.Chess {
                 SetTouchControls(true);
                 SetPiecesCollision(true);
                 visual.gameObject.SetActive(true);
+                gameField.PerformShowVisual();
                 BecomeOwner();
             }
             base.OnPlayerTriggerEnter(player);

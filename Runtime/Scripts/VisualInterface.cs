@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UdonSharp;
@@ -9,42 +9,42 @@ namespace Andrey04o.Chess {
 
     public class VisualInterface : UdonSharpBehaviour
     {
+        public GameField gameField;
         public GameObject winnerWindow;
         public TextMeshProUGUI textMeshWinner;
-        public GameObject arrowTurnBlack;
-        public GameObject arrowTurnWhite;
-        public GameObject arrowTurnBlackDown;
-        public GameObject arrowTurnWhiteDown;
-        public TextMeshProUGUI textMeshArrowBlack;
-        public TextMeshProUGUI textMeshArrowWhite;
+        public Transform[] arrowsTurn;
+        public MeshRenderer[] renderersArrow;
+        public TextMeshPro[] textMeshesTurn;
         public DesktopControls desktopControls;
+        byte stalemateCurrent = 0;
         public void ShowTurn(byte side, string nameSide) {
-            if (side == 1) {
-                arrowTurnBlackDown.SetActive(true);
-                arrowTurnBlack.SetActive(false);
-                arrowTurnWhiteDown.SetActive(true);
-                arrowTurnWhite.SetActive(false);
-            } else {
-                arrowTurnBlackDown.SetActive(false);
-                arrowTurnBlack.SetActive(true);
-                arrowTurnWhiteDown.SetActive(false);
-                arrowTurnWhite.SetActive(true);
-            }
-
-            if (side == 1) {
-                textMeshArrowBlack.text = "Your turn";
-            } else {
-                textMeshArrowBlack.text = nameSide + " turn";
-            }
-            if (side == 0) {
-                textMeshArrowWhite.text = "Your turn";
-            } else {
-                textMeshArrowWhite.text = nameSide + " turn";
-            }
             desktopControls.ChandeSide(side, nameSide);
+            if (arrowsTurn.Length == 0) return;
+            byte sidePoint = side;
+            if (stalemateCurrent == 2) sidePoint = gameField.sideWinner;
+            if (sidePoint >= arrowsTurn.Length) sidePoint = 0;
+            Vector3 target = gameField.pieces.players[sidePoint].station.transform.position;
+            for (int i = 0; i < arrowsTurn.Length; i++) {
+                arrowsTurn[i].gameObject.SetActive(stalemateCurrent != 1 && gameField.pieces.players[i].IsAlive());
+                Vector3 direction = target - arrowsTurn[i].position;
+                direction.y = 0;
+                arrowsTurn[i].rotation = Quaternion.LookRotation(direction, Vector3.up);
+                renderersArrow[i].sharedMaterial = gameField.pieces.colorSides[sidePoint].material;
+                textMeshesTurn[i].text = GetTurnText((byte)i, side, nameSide);
+            }
         }
-
+        string GetTurnText(byte sideText, byte side, string nameSide) {
+            if (stalemateCurrent == 1) return "Stalemate";
+            if (stalemateCurrent == 2) {
+                if (sideText == gameField.sideWinner) return "You won";
+                return gameField.GetSideName(gameField.sideWinner) + " won";
+            }
+            if (gameField.pieces.players[sideText].IsAlive() == false) return "Out";
+            if (sideText == side) return "Your turn";
+            return nameSide + " turn";
+        }
         public void ShowWinnerWindow(byte stalemate, string nameWinner) {
+            stalemateCurrent = stalemate;
             switch (stalemate)
             {
                 case 0:
